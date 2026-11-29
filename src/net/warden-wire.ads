@@ -34,13 +34,10 @@ is
    with
      Global => (In_Out => Network),
      Post   => (if Alive then Length in 1 .. Max_Read else Length = 0);
-   --  One read from the client: Data (0 .. Length - 1). Alive is False
-   --  when the client is gone.
-   --
-   --  OPEN: TCP delivers a stream of bytes, not messages. One read can
-   --  return half a request, or two requests. The seed ignores that.
-   --  Also: this call waits for as long as the client stays silent.
-   --  See docs/TRAIL.md, stops 3 and 6.
+   --  Read one complete Modbus/TCP frame into Data (0 .. Length - 1).
+   --  TCP fragmentation is assembled, and any following frame remains
+   --  queued for the next call. The whole frame has a two-second deadline.
+   --  Alive is False if the peer closes or the deadline expires.
 
    procedure Forward
      (Request   : Gate.Approved;

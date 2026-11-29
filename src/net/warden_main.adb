@@ -31,9 +31,10 @@ begin
       return;
    end if;
 
-   --  OPEN: one client at a time. While this one is connected, nobody
-   --  else is served, and nothing limits how long it stays or how fast
-   --  it talks. See docs/TRAIL.md, stop 6.
+   --  One client is served at a time. Wire.Read_Request applies a
+   --  two-second deadline to each complete request, so a silent or
+   --  incomplete client cannot hold this slot indefinitely. Connection
+   --  concurrency and rate limiting remain separate availability work.
    loop
       Wire.Wait_For_Client (Connected);
 

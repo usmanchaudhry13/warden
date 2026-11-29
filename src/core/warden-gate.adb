@@ -1,3 +1,4 @@
+
 with Warden.Policy;
 
 package body Warden.Gate with
@@ -15,11 +16,15 @@ is
       Result  : out Verdict;
       Request : out Approved)
    is
-      Fields : Modbus.Fields;
+      Header        : Modbus.Fields;
+      Parsed        : Modbus.Validated_Request;
+      Parse_Success : Boolean;
    begin
-      Request := (Valid => False, Length => 0, Data => (others => 0));
+      Request := (Valid  => False,
+                  Length => 0,
+                  Data   => (others => 0));
 
-      --  1. Can this be a Modbus/TCP message at all?
+      -- Check message size.
       if Input'Length < Modbus.Min_Message then
          Result := Too_Short;
          return;
@@ -30,34 +35,39 @@ is
          return;
       end if;
 
-      Fields := Modbus.Decode (Input);
+      -- Check protocol ID.
+      Header := Modbus.Decode (Input);
 
-      if Fields.Protocol /= 0 then
+      if Header.Protocol /= 0 then
          Result := Bad_Protocol;
          return;
       end if;
 
-      --  OPEN: the seed stops checking the message here. It assumes that
-      --  one read from the network is exactly one request, and it never
-      --  looks at the length field or past the function code. Both are
-      --  wrong, and the gauntlet has an attack for each.
+      -- Parse and structurally validate the complete request.
+      Modbus.Parse (Input, Parse_Success, Parsed);
 
-      --  2. Is it allowed here?
-      if not Policy.Permits (Fields) then
+      if not Parse_Success then
+         Result := Invalid_Message;
+         return;
+      end if;
+
+      -- Apply the station security policy.
+      if not Policy.Permits (Parsed) then
          Result := Denied;
          return;
       end if;
 
-      --  3. Build what will be sent.
-      --
-      --  OPEN: the seed copies the client's bytes as they came. A gate
-      --  that understood the request could write it again from the
-      --  fields it checked, so that nothing it did not check can ride
-      --  along. See docs/TRAIL.md, stop 4.
-      Request.Data (0 .. Input'Length - 1) := Input;
-      Request.Length := Input'Length;
+      -- Reconstruct the approved request using the canonical encoder.
+      declare
+         Encoded : constant Byte_Array := Modbus.Encode (Parsed);
+      begin
+         Request.Data (0 .. Encoded'Length - 1) := Encoded;
+         Request.Length := Encoded'Length;
+      end;
+
       Request.Valid := True;
       Result := Accepted;
+
    end Inspect;
 
 end Warden.Gate;
