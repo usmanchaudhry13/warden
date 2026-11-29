@@ -12,15 +12,13 @@ is
       or U16 (Raw (Offset + 1)))
    with
       Pre => Raw'First = 0 and then
-             Offset < Raw'Length and then
-             Offset + 1 < Raw'Length;
+             Offset < Raw'Last;
 
    procedure Put_U16
      (Raw : in out Byte_Array; Offset : Natural; Number : U16)
    with
       Pre => Raw'First = 0 and then
-             Offset < Raw'Length and then
-             Offset + 1 < Raw'Length
+             Offset < Raw'Last
    is
    begin
       Raw (Offset) := Byte (Interfaces.Shift_Right (Number, 8));
